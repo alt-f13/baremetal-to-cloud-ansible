@@ -1,0 +1,56 @@
+---
+# Stage 3a. Logical layout in vCenter: datacenter, cluster,
+# distributed switch with port groups from the VLAN plan, folders.
+- name: VCenter layout
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  module_defaults:
+    group/community.vmware.vmware: &vcenter
+      hostname: "{{ vcenter_hostname }}"
+      username: "{{ vcenter_username }}"
+      password: "{{ vcenter_password }}"
+      validate_certs: "{{ vcenter_validate_certs }}"
+    group/vmware.vmware.vmware: *vcenter
+  tasks:
+    - name: Create the datacenter
+      community.vmware.vmware_datacenter:
+        datacenter_name: "{{ datacenter_name }}"
+        state: present
+
+    - name: Create the compute cluster
+      vmware.vmware.cluster:
+        datacenter: "{{ datacenter_name }}"
+        cluster: "{{ cluster_name }}"
+        state: present
+
+    - name: Create the distributed switch
+      community.vmware.vmware_dvswitch:
+        datacenter_name: "{{ datacenter_name }}"
+        switch_name: "{{ dvswitch_name }}"
+        switch_version: "{{ dvswitch_version }}"
+        mtu: "{{ dvswitch_mtu }}"
+        uplink_quantity: "{{ dvswitch_uplinks }}"
+        discovery_proto: lldp
+        discovery_operation: both
+        state: present
+
+    - name: Create distributed port groups from the VLAN plan
+      community.vmware.vmware_dvs_portgroup:
+        switch_name: "{{ dvswitch_name }}"
+        portgroup_name: "{{ item.value.portgroup }}"
+        vlan_id: "{{ item.value.id }}"
+        port_binding: static
+        num_ports: 32
+        state: present
+      loop: "{{ vlans | dict2items }}"
+      loop_control:
+        label: "{{ item.value.portgroup }}"
+
+    - name: Create VM folders
+      vmware.vmware.folder:
+        datacenter: "{{ datacenter_name }}"
+        relative_path: "{{ item }}"
+        folder_type: vm
+        state: present
+      loop: "{{ vm_folders }}"

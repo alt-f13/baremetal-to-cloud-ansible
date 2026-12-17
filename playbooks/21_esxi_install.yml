@@ -1,0 +1,65 @@
+---
+# Stage 2b. Boot the server from the ISO through iDRAC virtual media
+# and wait until the installed hypervisor answers on its management IP.
+- name: Install ESXi through iDRAC virtual media
+  hosts: esxi
+  connection: local
+  gather_facts: false
+  serial: 4
+  tasks:
+    - name: Confirm that the host may be wiped
+      ansible.builtin.assert:
+        that: esxi_reinstall_confirm | default(false) | bool
+        fail_msg: >-
+          The install overwrites the boot disk of {{ inventory_hostname }}.
+          Run with -e esxi_reinstall_confirm=true and a --limit.
+
+    - name: Eject whatever is attached
+      dellemc.openmanage.idrac_virtual_media:
+        idrac_ip: "{{ idrac_ip }}"
+        idrac_user: "{{ idrac_user }}"
+        idrac_password: "{{ idrac_password }}"
+        validate_certs: "{{ idrac_validate_certs }}"
+        virtual_media:
+          - insert: false
+        force: true
+      failed_when: false
+
+    - name: Attach the installer ISO
+      dellemc.openmanage.idrac_virtual_media:
+        idrac_ip: "{{ idrac_ip }}"
+        idrac_user: "{{ idrac_user }}"
+        idrac_password: "{{ idrac_password }}"
+        validate_certs: "{{ idrac_validate_certs }}"
+        virtual_media:
+          - insert: true
+            image: "{{ esxi_iso_base_url }}/{{ inventory_hostname }}.iso"
+        force: true
+
+    - name: Boot once from virtual CD and restart
+      dellemc.openmanage.idrac_boot:
+        idrac_ip: "{{ idrac_ip }}"
+        idrac_user: "{{ idrac_user }}"
+        idrac_password: "{{ idrac_password }}"
+        validate_certs: "{{ idrac_validate_certs }}"
+        boot_source_override_target: cd
+        boot_source_override_enabled: once
+        reset_type: force_restart
+
+    - name: Wait for the installer to finish and the host to answer
+      ansible.builtin.wait_for:
+        host: "{{ mgmt_ip }}"
+        port: 443
+        delay: 600
+        sleep: 15
+        timeout: 3600
+
+    - name: Detach the installer ISO
+      dellemc.openmanage.idrac_virtual_media:
+        idrac_ip: "{{ idrac_ip }}"
+        idrac_user: "{{ idrac_user }}"
+        idrac_password: "{{ idrac_password }}"
+        validate_certs: "{{ idrac_validate_certs }}"
+        virtual_media:
+          - insert: false
+        force: true

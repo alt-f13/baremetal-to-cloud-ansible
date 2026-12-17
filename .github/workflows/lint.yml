@@ -1,0 +1,28 @@
+---
+name: lint
+"on":
+  push:
+  pull_request:
+jobs:
+  ansible-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tooling
+        run: pip install ansible-core ansible-lint yamllint
+      - name: Install collections
+        run: ansible-galaxy collection install -r requirements.yml
+      - name: Module arguments
+        run: pip install pyyaml && python tools/check_args.py
+      - name: yamllint
+        run: yamllint .
+      - name: Syntax check
+        run: |
+          for p in playbooks/*.yml; do
+            ansible-playbook --syntax-check "$p"
+          done
+      - name: ansible-lint
+        run: ansible-lint

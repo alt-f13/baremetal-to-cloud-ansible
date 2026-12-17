@@ -1,0 +1,42 @@
+# Unattended ESXi install for {{ esxi_fqdn }}. Rendered by Ansible.
+vmaccepteula
+install {{ esxi_install_disk }} --overwritevmfs
+rootpw --iscrypted {{ vault_esxi_root_password_hash }}
+network --bootproto=static --device=vmnic0 --ip={{ mgmt_ip }} --netmask={{ esxi_netmask }} --gateway={{ esxi_gateway }} --nameserver={{ dns_servers | join(',') }} --hostname={{ esxi_fqdn }} --vlanid={{ vlans.management.id }} --addvmportgroup=0
+reboot
+
+%firstboot --interpreter=busybox
+# Stay in maintenance mode until Ansible finishes the configuration
+esxcli system maintenanceMode set --enable true
+
+# Management access for the configuration stage
+vim-cmd hostsvc/enable_ssh
+vim-cmd hostsvc/start_ssh
+esxcli system settings advanced set -o /UserVars/SuppressShellWarning -i 1
+{% for key in esxi_ssh_public_keys %}
+echo "{{ key }}" >> /etc/ssh/keys-root/authorized_keys
+{% endfor %}
+
+# Network hygiene
+esxcli network ip set --ipv6-enabled=false
+esxcli system settings advanced set -o /Net/BlockGuestBPDU -i 1
+esxcli network vswitch standard set --vswitch-name=vSwitch0 --mtu=9000
+
+# vMotion and vSAN port groups on the standard switch.
+# They are moved to the distributed switch at the next stage.
+esxcli network vswitch standard portgroup add --portgroup-name=vMotion --vswitch-name=vSwitch0
+esxcli network vswitch standard portgroup set --portgroup-name=vMotion --vlan-id={{ vlans.vmotion.id }}
+esxcli network vswitch standard portgroup add --portgroup-name=vSAN --vswitch-name=vSwitch0
+esxcli network vswitch standard portgroup set --portgroup-name=vSAN --vlan-id={{ vlans.vsan.id }}
+
+# Time and logs
+esxcli system ntp set {% for s in ntp_servers %}--server={{ s }} {% endfor %}--enabled=true
+esxcli system syslog config set --loghost='{{ syslog_target }}'
+esxcli system syslog reload
+esxcli network firewall ruleset set --ruleset-id=syslog --enabled=true
+
+# Rename the local datastore so that names stay unique in vCenter
+vim-cmd hostsvc/datastore/rename datastore1 "{{ inventory_hostname }}-local" || true
+
+/sbin/auto-backup.sh
+reboot

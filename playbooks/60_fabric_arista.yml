@@ -1,0 +1,25 @@
+---
+# Leaf-spine EVPN/VXLAN fabric with Arista Validated Designs.
+# "build" renders configs and documentation offline, "deploy" pushes them.
+- name: Build fabric configuration
+  hosts: arista
+  connection: local
+  gather_facts: false
+  tags: [build]
+  tasks:
+    - name: Generate structured configuration
+      ansible.builtin.import_role:
+        name: arista.avd.eos_designs
+
+    - name: Generate device configuration and documentation
+      ansible.builtin.import_role:
+        name: arista.avd.eos_cli_config_gen
+
+- name: Deploy fabric configuration
+  hosts: arista
+  gather_facts: false
+  tags: [deploy, never]
+  tasks:
+    - name: Push configuration over eAPI
+      ansible.builtin.import_role:
+        name: arista.avd.eos_config_deploy_eapi

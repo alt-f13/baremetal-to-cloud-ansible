@@ -1,0 +1,84 @@
+---
+# arista.avd data model (l3ls-evpn), reduced to one MLAG pair and two spines.
+ansible_connection: ansible.netcommon.httpapi
+ansible_network_os: arista.eos.eos
+ansible_user: ansible
+ansible_password: "{{ vault_eos_password }}"
+ansible_become: true
+ansible_become_method: enable
+ansible_httpapi_use_ssl: true
+ansible_httpapi_validate_certs: false
+
+fabric_name: FABRIC
+underlay_routing_protocol: ebgp
+overlay_routing_protocol: ebgp
+p2p_uplinks_mtu: 9000
+mgmt_gateway: 192.0.2.1
+
+spine:
+  defaults:
+    platform: 7050X3
+    loopback_ipv4_pool: 10.255.0.0/27
+    bgp_as: 65100
+  nodes:
+    - name: spine1
+      id: 1
+      mgmt_ip: 192.0.2.101/24
+    - name: spine2
+      id: 2
+      mgmt_ip: 192.0.2.102/24
+
+l3leaf:
+  defaults:
+    platform: 7050X3
+    loopback_ipv4_pool: 10.255.0.32/27
+    loopback_ipv4_offset: 2
+    vtep_loopback_ipv4_pool: 10.255.1.0/27
+    uplink_interfaces: [Ethernet49/1, Ethernet50/1]
+    uplink_switches: [spine1, spine2]
+    uplink_ipv4_pool: 10.255.255.0/26
+    mlag_interfaces: [Ethernet53/1, Ethernet54/1]
+    mlag_peer_ipv4_pool: 10.255.1.64/27
+    mlag_peer_l3_ipv4_pool: 10.255.1.96/27
+    virtual_router_mac_address: 00:1c:73:00:00:99
+    spanning_tree_mode: mstp
+    spanning_tree_priority: 4096
+  node_groups:
+    - group: LEAF1
+      bgp_as: 65101
+      nodes:
+        - name: leaf1a
+          id: 1
+          mgmt_ip: 192.0.2.111/24
+          uplink_switch_interfaces: [Ethernet1/1, Ethernet1/1]
+        - name: leaf1b
+          id: 2
+          mgmt_ip: 192.0.2.112/24
+          uplink_switch_interfaces: [Ethernet2/1, Ethernet2/1]
+
+tenants:
+  - name: INFRA
+    mac_vrf_vni_base: 10000
+    vrfs:
+      - name: INFRA
+        vrf_vni: 10
+        svis:
+          - id: 10
+            name: mgmt
+            enabled: true
+            ip_address_virtual: 198.51.100.1/24
+    l2vlans:
+      - id: 20
+        name: vsan
+      - id: 30
+        name: vmotion
+
+servers:
+  - name: esx01
+    adapters:
+      - endpoint_ports: [vmnic0, vmnic1]
+        switch_ports: [Ethernet1, Ethernet1]
+        switches: [leaf1a, leaf1b]
+        mode: trunk
+        vlans: "10,20,30"
+        spanning_tree_portfast: edge

@@ -1,0 +1,89 @@
+---
+# Stage 2a. Build one unattended ESXi installer ISO per host.
+# The vendor ISO is unpacked, a kickstart file is rendered from the
+# inventory, boot.cfg is pointed at it and the image is repacked for
+# BIOS and UEFI boot. Needs xorriso on the build host.
+- name: Build per-host ESXi kickstart ISO
+  hosts: esxi
+  connection: local
+  gather_facts: false
+  vars:
+    host_tree: "{{ esxi_iso_workdir }}/{{ inventory_hostname }}"
+  tasks:
+    - name: Create the working tree
+      ansible.builtin.file:
+        path: "{{ host_tree }}"
+        state: directory
+        mode: "0755"
+
+    - name: Unpack the vendor ISO
+      ansible.builtin.command:
+        argv:
+          - xorriso
+          - -osirrox
+          - "on"
+          - -indev
+          - "{{ esxi_iso_source }}"
+          - -extract
+          - /
+          - "{{ host_tree }}"
+        creates: "{{ host_tree }}/boot.cfg"
+
+    - name: Make the tree writable
+      ansible.builtin.file:
+        path: "{{ host_tree }}"
+        state: directory
+        recurse: true
+        mode: "u+rwX"
+
+    - name: Render the kickstart file
+      ansible.builtin.template:
+        src: ../templates/esxi/ks.cfg.j2
+        dest: "{{ host_tree }}/ks.cfg"
+        mode: "0600"
+      no_log: true
+
+    - name: Point both boot loaders at the kickstart file
+      ansible.builtin.lineinfile:
+        path: "{{ host_tree }}/{{ item }}"
+        regexp: "^kernelopt="
+        line: "kernelopt=ks=cdrom:/KS.CFG"
+      loop:
+        - boot.cfg
+        - efi/boot/boot.cfg
+
+    - name: Create the web root
+      ansible.builtin.file:
+        path: "{{ esxi_iso_webroot }}"
+        state: directory
+        mode: "0755"
+
+    - name: Repack the ISO (BIOS and UEFI)  # noqa: no-changed-when
+      ansible.builtin.command:
+        argv:
+          - xorriso
+          - -as
+          - mkisofs
+          - -relaxed-filenames
+          - -J
+          - -R
+          - -o
+          - "{{ esxi_iso_webroot }}/{{ inventory_hostname }}.iso"
+          - -b
+          - isolinux.bin
+          - -c
+          - boot.cat
+          - -no-emul-boot
+          - -boot-load-size
+          - "4"
+          - -boot-info-table
+          - -eltorito-alt-boot
+          - -e
+          - efiboot.img
+          - -no-emul-boot
+          - "{{ host_tree }}"
+
+    - name: Remove the tree with the rendered kickstart
+      ansible.builtin.file:
+        path: "{{ host_tree }}"
+        state: absent

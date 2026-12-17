@@ -1,0 +1,69 @@
+---
+# Stage 1. Out-of-band baseline for Dell PowerEdge over iDRAC/Redfish.
+- name: IDRAC baseline (attributes, BIOS, firmware)
+  hosts: esxi
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Wait for the Redfish endpoint
+      ansible.builtin.wait_for:
+        host: "{{ idrac_ip }}"
+        port: 443
+        timeout: 120
+
+    - name: Set iDRAC, system and Lifecycle Controller attributes
+      dellemc.openmanage.idrac_attributes:
+        idrac_ip: "{{ idrac_ip }}"
+        idrac_user: "{{ idrac_user }}"
+        idrac_password: "{{ idrac_password }}"
+        validate_certs: "{{ idrac_validate_certs }}"
+        idrac_attributes:
+          NTPConfigGroup.1.NTPEnable: Enabled
+          NTPConfigGroup.1.NTP1: "{{ ntp_servers[0] }}"
+          Time.1.Timezone: "{{ idrac_timezone }}"
+          SNMP.1.AgentEnable: Enabled
+          SNMP.1.AgentCommunity: "{{ vault_idrac_snmp_community }}"
+          IPMILan.1.Enable: Disabled
+          VirtualMedia.1.Enable: Enabled
+        system_attributes:
+          ServerPwr.1.PSRedPolicy: "A/B Grid Redundant"
+          ServerPwr.1.PSRapidOn: Disabled
+        lifecycle_controller_attributes:
+          LCAttributes.1.CollectSystemInventoryOnRestart: Enabled
+      tags: [attributes]
+
+    - name: Apply BIOS profile for a hypervisor node
+      dellemc.openmanage.idrac_bios:
+        idrac_ip: "{{ idrac_ip }}"
+        idrac_user: "{{ idrac_user }}"
+        idrac_password: "{{ idrac_password }}"
+        validate_certs: "{{ idrac_validate_certs }}"
+        attributes: "{{ idrac_bios_attributes }}"
+        apply_time: OnReset
+        job_wait: false
+      register: bios_result
+      tags: [bios]
+
+    - name: Update firmware from the local HTTP repository
+      dellemc.openmanage.idrac_firmware:
+        idrac_ip: "{{ idrac_ip }}"
+        idrac_user: "{{ idrac_user }}"
+        idrac_password: "{{ idrac_password }}"
+        validate_certs: "{{ idrac_validate_certs }}"
+        share_name: "{{ idrac_firmware_share }}"
+        catalog_file_name: "{{ idrac_firmware_catalog }}"
+        apply_update: true
+        reboot: true
+        job_wait: true
+      when: idrac_firmware_share | length > 0
+      tags: [firmware, never]
+
+    - name: Restart the server to run the pending BIOS job
+      dellemc.openmanage.redfish_powerstate:
+        baseuri: "{{ idrac_ip }}"
+        username: "{{ idrac_user }}"
+        password: "{{ idrac_password }}"
+        validate_certs: "{{ idrac_validate_certs }}"
+        reset_type: ForceRestart
+      when: bios_result is changed
+      tags: [bios]

@@ -1,0 +1,14 @@
+---
+collections:
+  - name: community.general
+    version: ">=9.0.0"
+  - name: community.vmware
+    version: ">=6.0.0"
+  - name: vmware.vmware
+  - name: dellemc.openmanage
+    version: ">=9.0.0"
+  - name: community.crypto
+  - name: ansible.netcommon
+  - name: arista.eos
+  - name: arista.avd
+  - name: junipernetworks.junos

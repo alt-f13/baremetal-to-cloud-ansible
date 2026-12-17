@@ -1,0 +1,18 @@
+# real inventories and secrets never go to git
+inventory/*
+!inventory/example/
+**/vault.yml
+*.vault
+.vault_pass*
+*.pem
+*.key
+id_*
+# build artefacts
+build/
+*.iso
+*.ova
+*.vib
+*.retry
+.venv/
+intended/
+documentation/

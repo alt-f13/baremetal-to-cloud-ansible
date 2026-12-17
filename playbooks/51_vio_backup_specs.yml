@@ -1,0 +1,26 @@
+---
+# Stage 5b. Render the backup specifications VIO expects (a one-off
+# backup and a schedule, both into a vSphere content library).
+# The files are applied on the VIO manager as described in the
+# VMware Integrated OpenStack administration guide.
+- name: Render VIO backup specifications
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    spec_dir: "{{ playbook_dir }}/../build/vio"
+  tasks:
+    - name: Create the output folder
+      ansible.builtin.file:
+        path: "{{ spec_dir }}"
+        state: directory
+        mode: "0750"
+
+    - name: Render the specifications
+      ansible.builtin.template:
+        src: "../templates/vio/{{ item }}.j2"
+        dest: "{{ spec_dir }}/{{ item }}"
+        mode: "0640"
+      loop:
+        - backup-once.yml
+        - backup-schedule.yml

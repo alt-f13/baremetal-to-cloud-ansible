@@ -1,0 +1,145 @@
+---
+# Stage 3b. Bring a freshly installed host into the cluster:
+# vCenter, licence, distributed switch, vmkernel adapters, services.
+- name: Join ESXi hosts to vCenter and configure them
+  hosts: esxi
+  connection: local
+  gather_facts: false
+  serial: 1
+  module_defaults:
+    group/community.vmware.vmware: &vcenter
+      hostname: "{{ vcenter_hostname }}"
+      username: "{{ vcenter_username }}"
+      password: "{{ vcenter_password }}"
+      validate_certs: "{{ vcenter_validate_certs }}"
+    group/vmware.vmware.vmware: *vcenter
+  tasks:
+    - name: Add the host to the cluster
+      vmware.vmware.esxi_host:
+        datacenter: "{{ datacenter_name }}"
+        cluster: "{{ cluster_name }}"
+        esxi_host_name: "{{ esxi_fqdn }}"
+        esxi_username: root
+        esxi_password: "{{ esxi_root_password }}"
+        state: present
+
+    - name: Keep the host in maintenance mode while it is configured
+      vmware.vmware.esxi_maintenance_mode:
+        esxi_host_name: "{{ esxi_fqdn }}"
+        enable_maintenance_mode: true
+        timeout: 3600
+
+    - name: Assign the ESXi licence
+      community.vmware.vcenter_license:
+        esxi_hostname: "{{ esxi_fqdn }}"
+        license: "{{ vault_esxi_license }}"
+        state: present
+      when: vault_esxi_license | default('') | length > 0
+      no_log: true
+
+    - name: Attach the free uplink to the distributed switch
+      community.vmware.vmware_dvs_host:
+        esxi_hostname: "{{ esxi_fqdn }}"
+        switch_name: "{{ dvswitch_name }}"
+        vmnics: "{{ esxi_uplinks_vds }}"
+        state: present
+
+    - name: Create the vMotion vmkernel adapter
+      community.vmware.vmware_vmkernel:
+        esxi_hostname: "{{ esxi_fqdn }}"
+        dvswitch_name: "{{ dvswitch_name }}"
+        portgroup_name: "{{ vlans.vmotion.portgroup }}"
+        mtu: 9000
+        network:
+          type: static
+          ip_address: "{{ vmotion_ip }}"
+          subnet_mask: "{{ esxi_vmotion_netmask }}"
+        enable_vmotion: true
+        state: present
+
+    - name: Create the vSAN vmkernel adapter
+      community.vmware.vmware_vmkernel:
+        esxi_hostname: "{{ esxi_fqdn }}"
+        dvswitch_name: "{{ dvswitch_name }}"
+        portgroup_name: "{{ vlans.vsan.portgroup }}"
+        mtu: 9000
+        network:
+          type: static
+          ip_address: "{{ vsan_ip }}"
+          subnet_mask: "{{ esxi_vsan_netmask }}"
+        enable_vsan: true
+        state: present
+
+    - name: Move the management vmkernel to the distributed switch
+      community.vmware.vmware_migrate_vmk:
+        esxi_hostname: "{{ esxi_fqdn }}"
+        device: vmk0
+        current_switch_name: vSwitch0
+        current_portgroup_name: Management Network
+        migrate_switch_name: "{{ dvswitch_name }}"
+        migrate_portgroup_name: "{{ vlans.management.portgroup }}"
+
+    - name: Move the remaining uplinks to the distributed switch
+      community.vmware.vmware_dvs_host:
+        esxi_hostname: "{{ esxi_fqdn }}"
+        switch_name: "{{ dvswitch_name }}"
+        vmnics: "{{ esxi_uplinks_vds + esxi_uplinks_vss }}"
+        state: present
+
+    - name: Configure DNS
+      community.vmware.vmware_host_dns:
+        esxi_hostname: "{{ esxi_fqdn }}"
+        type: static
+        host_name: "{{ inventory_hostname }}"
+        domain: "{{ dns_domain }}"
+        dns_servers: "{{ dns_servers }}"
+        search_domains: ["{{ dns_domain }}"]
+
+    - name: Configure NTP servers
+      community.vmware.vmware_host_ntp:
+        esxi_hostname: "{{ esxi_fqdn }}"
+        ntp_servers: "{{ ntp_servers }}"
+        state: present
+
+    - name: Start NTP and keep it enabled
+      vmware.vmware.esxi_service:
+        esxi_host_name: "{{ esxi_fqdn }}"
+        service_name: ntpd
+        service_policy: "on"
+        state: started
+
+    - name: Set advanced options (syslog target, core dump warning)
+      community.vmware.vmware_host_config_manager:
+        esxi_hostname: "{{ esxi_fqdn }}"
+        options:
+          Syslog.global.logHost: "{{ syslog_target }}"
+          UserVars.SuppressCoredumpWarning: 1
+
+    - name: Set the power policy to high performance
+      community.vmware.vmware_host_powermgmt_policy:
+        esxi_hostname: "{{ esxi_fqdn }}"
+        policy: high-performance
+
+    - name: Enable SR-IOV on the selected NICs
+      community.vmware.vmware_host_sriov:
+        esxi_hostname: "{{ esxi_fqdn }}"
+        vmnic: "{{ item }}"
+        sriov_on: true
+        num_virt_func: "{{ esxi_sriov_vfs }}"
+      loop: "{{ esxi_sriov_nics }}"
+
+    - name: Stop SSH and the ESXi shell, disable them at boot
+      vmware.vmware.esxi_service:
+        esxi_host_name: "{{ esxi_fqdn }}"
+        service_name: "{{ item }}"
+        service_policy: "off"
+        state: stopped
+      loop:
+        - TSM-SSH
+        - TSM
+
+    - name: Leave maintenance mode
+      vmware.vmware.esxi_maintenance_mode:
+        esxi_host_name: "{{ esxi_fqdn }}"
+        enable_maintenance_mode: false
+        timeout: 3600

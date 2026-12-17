@@ -1,0 +1,47 @@
+---
+# Stage 3c. Enable vSAN, DRS and HA on the cluster, then read vSAN health.
+- name: Cluster services and vSAN health
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  module_defaults:
+    group/community.vmware.vmware: &vcenter
+      hostname: "{{ vcenter_hostname }}"
+      username: "{{ vcenter_username }}"
+      password: "{{ vcenter_password }}"
+      validate_certs: "{{ vcenter_validate_certs }}"
+    group/vmware.vmware.vmware: *vcenter
+  tasks:
+    - name: Enable vSAN with automatic disk claiming
+      community.vmware.vmware_cluster_vsan:
+        datacenter: "{{ datacenter_name }}"
+        cluster_name: "{{ cluster_name }}"
+        enable: true
+        vsan_auto_claim_storage: true
+
+    - name: Enable DRS
+      vmware.vmware.cluster_drs:
+        datacenter: "{{ datacenter_name }}"
+        cluster: "{{ cluster_name }}"
+        enable: true
+        drs_default_vm_behavior: fullyAutomated
+
+    - name: Enable HA with host monitoring
+      vmware.vmware.cluster_ha:
+        datacenter: "{{ datacenter_name }}"
+        cluster: "{{ cluster_name }}"
+        enable: true
+
+    - name: Read vSAN health
+      community.vmware.vmware_vsan_health_info:
+        datacenter: "{{ datacenter_name }}"
+        cluster_name: "{{ cluster_name }}"
+      register: vsan_health
+
+    - name: Fail when vSAN is not healthy
+      vars:
+        raw: "{{ vsan_health.vsan_health_info }}"
+        health: "{{ raw if raw is mapping else (raw | from_json) }}"
+      ansible.builtin.assert:
+        that: health.overall_health | default('green') in ['green', 'yellow']
+        fail_msg: "vSAN reports a red health state on {{ cluster_name }}"

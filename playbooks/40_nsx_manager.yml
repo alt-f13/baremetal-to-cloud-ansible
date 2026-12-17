@@ -1,0 +1,109 @@
+---
+# Stage 4a. Deploy the NSX-T manager appliance and register vCenter
+# as a compute manager.
+- name: Deploy NSX-T manager
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    nsx_api: "https://{{ nsx_ip }}"
+  tasks:
+    - name: Deploy the unified appliance OVA
+      community.vmware.vmware_deploy_ovf:
+        hostname: "{{ vcenter_hostname }}"
+        username: "{{ vcenter_username }}"
+        password: "{{ vcenter_password }}"
+        validate_certs: "{{ vcenter_validate_certs }}"
+        datacenter: "{{ datacenter_name }}"
+        cluster: "{{ cluster_name }}"
+        datastore: "{{ nsx_datastore }}"
+        name: "{{ nsx_hostname.split('.')[0] }}"
+        ovf: "{{ nsx_ova }}"
+        deployment_option: "{{ nsx_size }}"
+        disk_provisioning: thin
+        networks:
+          Network 1: "{{ nsx_mgmt_portgroup }}"
+        properties:
+          nsx_role: NSX Manager
+          nsx_hostname: "{{ nsx_hostname }}"
+          nsx_ip_0: "{{ nsx_ip }}"
+          nsx_netmask_0: "{{ nsx_netmask }}"
+          nsx_gateway_0: "{{ nsx_gateway }}"
+          nsx_dns1_0: "{{ dns_servers | join(' ') }}"
+          nsx_domain_0: "{{ dns_domain }}"
+          nsx_ntp_0: "{{ ntp_servers | join(' ') }}"
+          nsx_passwd_0: "{{ nsx_password }}"
+          nsx_cli_passwd_0: "{{ nsx_password }}"
+          nsx_cli_audit_passwd_0: "{{ nsx_password }}"
+          nsx_isSSHEnabled: "False"
+          nsx_allowSSHRootLogin: "False"
+        power_on: true
+        wait_for_ip_address: true
+      no_log: true
+
+    - name: Wait until the manager cluster reports STABLE
+      ansible.builtin.uri:
+        url: "{{ nsx_api }}/api/v1/cluster/status"
+        user: "{{ nsx_username }}"
+        password: "{{ nsx_password }}"
+        force_basic_auth: true
+        validate_certs: false
+      register: cluster_status
+      until: >-
+        cluster_status.status == 200 and
+        cluster_status.json.mgmt_cluster_status.status == 'STABLE'
+      retries: 60
+      delay: 30
+
+    - name: Add the licence
+      ansible.builtin.uri:
+        url: "{{ nsx_api }}/api/v1/licenses"
+        method: POST
+        user: "{{ nsx_username }}"
+        password: "{{ nsx_password }}"
+        force_basic_auth: true
+        validate_certs: false
+        body_format: json
+        body:
+          license_key: "{{ vault_nsx_license }}"
+        status_code: [200, 201, 409]
+      when: vault_nsx_license | default('') | length > 0
+      no_log: true
+
+    - name: Read registered compute managers
+      ansible.builtin.uri:
+        url: "{{ nsx_api }}/api/v1/fabric/compute-managers"
+        user: "{{ nsx_username }}"
+        password: "{{ nsx_password }}"
+        force_basic_auth: true
+        validate_certs: false
+      register: compute_managers
+
+    - name: Read the vCenter certificate thumbprint
+      community.crypto.get_certificate:
+        host: "{{ vcenter_hostname }}"
+        port: 443
+      register: vcenter_cert
+      when: vcenter_hostname not in (compute_managers.json.results | map(attribute='server') | list)
+
+    - name: Register vCenter as a compute manager
+      ansible.builtin.uri:
+        url: "{{ nsx_api }}/api/v1/fabric/compute-managers"
+        method: POST
+        user: "{{ nsx_username }}"
+        password: "{{ nsx_password }}"
+        force_basic_auth: true
+        validate_certs: false
+        body_format: json
+        body:
+          display_name: "{{ vcenter_hostname }}"
+          server: "{{ vcenter_hostname }}"
+          origin_type: vCenter
+          credential:
+            credential_type: UsernamePasswordLoginCredential
+            username: "{{ vcenter_username }}"
+            password: "{{ vcenter_password }}"
+            thumbprint: "{{ vcenter_cert.fingerprints.sha256 }}"
+        status_code: [200, 201]
+      when: vcenter_cert is not skipped
+      no_log: true

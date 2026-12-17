@@ -1,0 +1,8 @@
+ansible-core>=2.16
+ansible-lint
+pyvmomi
+omsdk
+jmespath
+netaddr
+pyavd
+ncclient

@@ -1,0 +1,77 @@
+---
+# Stage 5a. VMware Integrated OpenStack: deploy the manager appliance,
+# then hand a prepared VIODeployment resource to its Kubernetes API.
+- name: Deploy VMware Integrated OpenStack manager
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    vio_crd: "https://{{ vio_ip }}:6443/apis/vio-operator.vio.vmware.com/v1alpha1/namespaces/default/viodeployments"
+  tasks:
+    - name: Deploy the VIO manager OVA
+      community.vmware.vmware_deploy_ovf:
+        hostname: "{{ vcenter_hostname }}"
+        username: "{{ vcenter_username }}"
+        password: "{{ vcenter_password }}"
+        validate_certs: "{{ vcenter_validate_certs }}"
+        datacenter: "{{ datacenter_name }}"
+        cluster: "{{ cluster_name }}"
+        datastore: "{{ vio_datastore }}"
+        folder: "/{{ datacenter_name }}/vm/{{ vio_folder }}"
+        name: "{{ vio_name }}"
+        ovf: "{{ vio_ova }}"
+        disk_provisioning: thin
+        fail_on_spec_warnings: true
+        networks:
+          vio-manager Management Network: "{{ vio_portgroup }}"
+        properties:
+          ip0: "{{ vio_ip }}"
+          vami.ip0.vio-manager: "{{ vio_ip }}"
+          vami.netmask0.vio-manager: "{{ vio_netmask }}"
+          vami.gateway.vio-manager: "{{ vio_gateway }}"
+          vami.DNS.vio-manager: "{{ dns_servers | join(',') }}"
+          gateway: "{{ vio_gateway }}"
+          DNS: "{{ dns_servers | join(',') }}"
+          domain: "{{ dns_domain }}"
+          searchpath: "{{ vio_service_domain }}"
+          service_domain: "{{ vio_service_domain }}"
+          ntp_servers: "{{ ntp_servers | join(',') }}"
+          root_pwd: "{{ vio_password }}"
+          permit_root_login: "false"
+        power_on: true
+      no_log: true
+
+    - name: Wait for the manager Kubernetes API
+      ansible.builtin.wait_for:
+        host: "{{ vio_ip }}"
+        port: 6443
+        delay: 120
+        timeout: 1800
+
+    - name: Read existing VIO deployments
+      ansible.builtin.uri:
+        url: "{{ vio_crd }}"
+        user: "{{ vio_user }}"
+        password: "{{ vio_password }}"
+        force_basic_auth: true
+        validate_certs: false
+        return_content: true
+      register: vio_deployments
+      until: vio_deployments.status == 200
+      retries: 20
+      delay: 30
+
+    - name: Submit the VIODeployment resource
+      ansible.builtin.uri:
+        url: "{{ vio_crd }}"
+        method: POST
+        user: "{{ vio_user }}"
+        password: "{{ vio_password }}"
+        force_basic_auth: true
+        validate_certs: false
+        body_format: json
+        body: "{{ lookup('ansible.builtin.file', vio_deployment_spec) | from_json }}"
+        status_code: [201]
+      when:
+        - vio_deployment_spec | length > 0
+        - vio_deployments.json['items'] | length == 0

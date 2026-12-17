@@ -1,0 +1,34 @@
+---
+ansible_connection: local
+esxi_fqdn: "{{ inventory_hostname }}.{{ dns_domain }}"
+esxi_root_password: "{{ vault_esxi_root_password }}"
+esxi_netmask: 255.255.255.0
+esxi_gateway: 198.51.100.1
+esxi_vmotion_netmask: 255.255.255.0
+esxi_vsan_netmask: 255.255.255.0
+esxi_uplinks_vss: [vmnic0]
+esxi_uplinks_vds: [vmnic1]
+esxi_sriov_nics: []
+esxi_sriov_vfs: 4
+
+# iDRAC
+idrac_user: root
+idrac_password: "{{ vault_idrac_password }}"
+idrac_validate_certs: false
+idrac_timezone: UTC
+idrac_firmware_share: "http://198.51.100.80/dell-repo"
+idrac_firmware_catalog: Catalog.xml
+idrac_bios_attributes:
+  BootMode: Uefi
+  SriovGlobalEnable: Enabled
+  ProcVirtualization: Enabled
+  SysProfile: PerfOptimized
+  LogicalProc: Enabled
+
+# ISO build (runs on the build host, served to iDRAC over HTTP)
+esxi_iso_source: /srv/images/VMware-VMvisor-Installer-8.0.iso
+esxi_iso_workdir: /var/tmp/esxi-build
+esxi_iso_webroot: /var/www/html/esxi
+esxi_iso_base_url: "http://198.51.100.80/esxi"
+esxi_install_disk: "--firstdisk=local"
+esxi_ssh_public_keys: []

@@ -1,0 +1,86 @@
+---
+site: dc1
+dns_domain: example.com
+dns_servers:
+  - 198.51.100.53
+  - 198.51.100.54
+ntp_servers:
+  - 198.51.100.123
+syslog_target: "udp://198.51.100.60:514"
+
+# vCenter
+vcenter_hostname: "vcenter.{{ dns_domain }}"
+vcenter_username: "administrator@vsphere.local"
+vcenter_password: "{{ vault_vcenter_password }}"
+vcenter_validate_certs: false
+datacenter_name: "{{ site }}"
+cluster_name: "{{ site }}-compute"
+dvswitch_name: "{{ site }}-dvs"
+dvswitch_version: "8.0.0"
+dvswitch_mtu: 9000
+dvswitch_uplinks: 2
+
+# VLAN plan: one source of truth for vSwitch, VDS and the kickstart file
+vlans:
+  management: { id: 10, portgroup: "{{ site }}-mgmt" }
+  vsan: { id: 20, portgroup: "{{ site }}-vsan" }
+  vmotion: { id: 30, portgroup: "{{ site }}-vmotion" }
+
+vm_folders:
+  - infra
+  - templates
+  - tenants
+
+# NSX-T
+nsx_hostname: "nsx.{{ dns_domain }}"
+nsx_ip: 198.51.100.70
+nsx_netmask: 255.255.255.0
+nsx_gateway: 198.51.100.1
+nsx_username: admin
+nsx_password: "{{ vault_nsx_password }}"
+nsx_ova: /srv/images/nsx-unified-appliance.ova
+nsx_size: medium
+nsx_mgmt_portgroup: "{{ vlans.management.portgroup }}"
+nsx_datastore: vsanDatastore
+nsx_overlay_tz: "{{ site }}-overlay"
+nsx_vlan_tz: "{{ site }}-vlan"
+nsx_tep_pool:
+  name: "{{ site }}-tep"
+  cidr: 10.40.0.0/24
+  gateway: 10.40.0.1
+  start: 10.40.0.10
+  end: 10.40.0.200
+nsx_tier0:
+  name: "{{ site }}-t0"
+  ha_mode: ACTIVE_STANDBY
+nsx_tier1s:
+  - name: "{{ site }}-t1-infra"
+    advertise: [TIER1_CONNECTED, TIER1_NAT]
+nsx_segments:
+  - name: openstack-management
+    tier1: "{{ site }}-t1-infra"
+    gateway: 10.50.0.1/24
+  - name: openstack-api
+    tier1: "{{ site }}-t1-infra"
+    gateway: 10.50.1.1/24
+
+# VMware Integrated OpenStack
+vio_name: "{{ site }}-vio-manager"
+vio_ova: /srv/images/VIO-Appliance.ova
+vio_ip: 10.50.0.10
+vio_netmask: 255.255.255.0
+vio_gateway: 10.50.0.1
+vio_portgroup: openstack-management
+vio_folder: infra
+vio_datastore: vsanDatastore
+vio_user: admin
+vio_password: "{{ vault_vio_password }}"
+vio_service_domain: "{{ site }}-cluster.local"
+# Path to a VIODeployment custom resource (JSON) prepared for the site.
+# Left empty, the deploy playbook stops after the manager is up.
+vio_deployment_spec: ""
+vio_backup:
+  name_prefix: "{{ site }}-vio"
+  schedule: "0 2 * * *"
+  keep: 7
+  content_library: "{{ site }}-vio-backups"

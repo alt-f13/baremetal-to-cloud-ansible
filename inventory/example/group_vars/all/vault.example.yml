@@ -1,0 +1,16 @@
+---
+# Copy to vault.yml in the same folder, fill in, then:
+#   ansible-vault encrypt inventory/<site>/group_vars/all/vault.yml
+# vault.yml is in .gitignore. No real value belongs in this example.
+vault_idrac_password: CHANGE_ME
+vault_idrac_snmp_community: CHANGE_ME
+vault_esxi_root_password: CHANGE_ME
+# SHA-512 crypt of the root password: openssl passwd -6
+vault_esxi_root_password_hash: CHANGE_ME
+vault_esxi_license: ""
+vault_vcenter_password: CHANGE_ME
+vault_nsx_password: CHANGE_ME
+vault_nsx_license: ""
+vault_vio_password: CHANGE_ME
+vault_eos_password: CHANGE_ME
+vault_junos_password: CHANGE_ME

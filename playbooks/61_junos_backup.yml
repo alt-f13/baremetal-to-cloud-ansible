@@ -1,0 +1,20 @@
+---
+# Border routers are configured by hand: here only facts and a config backup.
+- name: Juniper facts and configuration backup
+  hosts: junos
+  gather_facts: false
+  tasks:
+    - name: Collect facts
+      junipernetworks.junos.junos_facts:
+        gather_subset: [default, hardware]
+
+    - name: Save the running configuration
+      junipernetworks.junos.junos_config:
+        backup: true
+        backup_options:
+          dir_path: "{{ playbook_dir }}/../build/junos"
+          filename: "{{ inventory_hostname }}.conf"
+
+    - name: Show model and version
+      ansible.builtin.debug:
+        msg: "{{ ansible_net_model }} running Junos {{ ansible_net_version }}"

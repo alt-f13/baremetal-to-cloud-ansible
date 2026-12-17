@@ -1,0 +1,82 @@
+---
+# Stage 4b. Logical network through the NSX Policy API.
+# Every call is a PATCH on a fixed id, so a rerun changes nothing.
+# Host transport nodes and edge nodes are prepared in the NSX UI:
+# their profiles depend on the NIC layout and are not covered here.
+- name: NSX-T transport zones, TEP pool, gateways and segments
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    policy: "https://{{ nsx_ip }}/policy/api/v1/infra"
+    tz_base: "/infra/sites/default/enforcement-points/default/transport-zones"
+  module_defaults:
+    ansible.builtin.uri:
+      method: PATCH
+      user: "{{ nsx_username }}"
+      password: "{{ nsx_password }}"
+      force_basic_auth: true
+      validate_certs: false
+      body_format: json
+      status_code: [200]
+  tasks:
+    - name: Create transport zones
+      ansible.builtin.uri:
+        url: "{{ policy }}/sites/default/enforcement-points/default/transport-zones/{{ item.name }}"
+        body:
+          display_name: "{{ item.name }}"
+          tz_type: "{{ item.type }}"
+      loop:
+        - { name: "{{ nsx_overlay_tz }}", type: OVERLAY_STANDARD }
+        - { name: "{{ nsx_vlan_tz }}", type: VLAN_BACKED }
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Create the TEP address pool
+      ansible.builtin.uri:
+        url: "{{ policy }}/ip-pools/{{ nsx_tep_pool.name }}"
+        body:
+          display_name: "{{ nsx_tep_pool.name }}"
+
+    - name: Add the static subnet to the TEP pool
+      ansible.builtin.uri:
+        url: "{{ policy }}/ip-pools/{{ nsx_tep_pool.name }}/ip-subnets/{{ nsx_tep_pool.name }}-subnet"
+        body:
+          resource_type: IpAddressPoolStaticSubnet
+          display_name: "{{ nsx_tep_pool.name }}-subnet"
+          cidr: "{{ nsx_tep_pool.cidr }}"
+          gateway_ip: "{{ nsx_tep_pool.gateway }}"
+          allocation_ranges:
+            - start: "{{ nsx_tep_pool.start }}"
+              end: "{{ nsx_tep_pool.end }}"
+
+    - name: Create the tier-0 gateway
+      ansible.builtin.uri:
+        url: "{{ policy }}/tier-0s/{{ nsx_tier0.name }}"
+        body:
+          display_name: "{{ nsx_tier0.name }}"
+          ha_mode: "{{ nsx_tier0.ha_mode }}"
+
+    - name: Create tier-1 gateways and link them to the tier-0
+      ansible.builtin.uri:
+        url: "{{ policy }}/tier-1s/{{ item.name }}"
+        body:
+          display_name: "{{ item.name }}"
+          tier0_path: "/infra/tier-0s/{{ nsx_tier0.name }}"
+          route_advertisement_types: "{{ item.advertise }}"
+      loop: "{{ nsx_tier1s }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Create overlay segments
+      ansible.builtin.uri:
+        url: "{{ policy }}/segments/{{ item.name }}"
+        body:
+          display_name: "{{ item.name }}"
+          connectivity_path: "/infra/tier-1s/{{ item.tier1 }}"
+          transport_zone_path: "{{ tz_base }}/{{ nsx_overlay_tz }}"
+          subnets:
+            - gateway_address: "{{ item.gateway }}"
+      loop: "{{ nsx_segments }}"
+      loop_control:
+        label: "{{ item.name }}"

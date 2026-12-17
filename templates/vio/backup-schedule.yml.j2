@@ -1,0 +1,10 @@
+---
+namePrefix: {{ vio_backup.name_prefix }}
+description: Scheduled backup
+backupSchedule: "{{ vio_backup.schedule }}"
+retentionPolicy:
+  maximumNumberOfBackup: {{ vio_backup.keep }}
+target:
+  kind: contentLibrary
+  contentLibrary:
+    name: {{ vio_backup.content_library }}

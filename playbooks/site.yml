@@ -1,0 +1,21 @@
+---
+# Whole pipeline: hardware -> hypervisor -> cluster -> SDN -> cloud.
+# The ESXi install stage asks for -e esxi_reinstall_confirm=true.
+- name: Stage 1 - iDRAC baseline
+  ansible.builtin.import_playbook: 10_idrac_baseline.yml
+- name: Stage 2 - build installer ISO
+  ansible.builtin.import_playbook: 20_esxi_build_iso.yml
+- name: Stage 2 - install ESXi
+  ansible.builtin.import_playbook: 21_esxi_install.yml
+- name: Stage 3 - vCenter layout
+  ansible.builtin.import_playbook: 30_vcenter_layout.yml
+- name: Stage 3 - join hosts
+  ansible.builtin.import_playbook: 31_esxi_join_vcenter.yml
+- name: Stage 3 - vSAN, DRS, HA
+  ansible.builtin.import_playbook: 32_vsan.yml
+- name: Stage 4 - NSX-T manager
+  ansible.builtin.import_playbook: 40_nsx_manager.yml
+- name: Stage 4 - NSX-T topology
+  ansible.builtin.import_playbook: 41_nsx_topology.yml
+- name: Stage 5 - VIO manager
+  ansible.builtin.import_playbook: 50_vio_deploy.yml

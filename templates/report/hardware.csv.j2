@@ -1,0 +1,7 @@
+host,model,service_tag,bios,memory,cpu_count,cpu_model,disk_count,health
+{% for h in report_hosts %}
+{%   set hw = hostvars[h].hw %}
+{%   set sys = hw.System | first %}
+{%   set cpus = hw.CPU | default([]) %}
+{{ h }},{{ sys.Model }},{{ sys.ServiceTag }},{{ sys.BIOSVersionString }},{{ sys.SysMemTotalSize }},{{ cpus | length }},"{{ (cpus | first).Model | default('') }}",{{ hw.PhysicalDisk | default([]) | length }},{{ sys.PrimaryStatus }}
+{% endfor %}

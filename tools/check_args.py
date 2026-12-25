@@ -18,7 +18,8 @@ TASK_KEYS = {
     "notify", "become", "ignore_errors", "run_once", "environment",
 }
 SKIP = {"ansible.builtin.import_role", "ansible.builtin.import_playbook",
-        "ansible.builtin.debug", "ansible.builtin.assert"}
+        "ansible.builtin.debug", "ansible.builtin.assert",
+        "ansible.builtin.set_fact"}
 _cache = {}
 
 
@@ -42,7 +43,7 @@ def options(module):
 
 def main():
     errors = 0
-    for path in sorted(pathlib.Path("playbooks").glob("*.yml")):
+    for path in sorted(pathlib.Path("playbooks").glob("*.yml")) + sorted(pathlib.Path("tests").glob("*.yml")):
         for play in yaml.safe_load(path.read_text()) or []:
             defaults = {}
             for key, val in (play.get("module_defaults") or {}).items():
@@ -52,6 +53,8 @@ def main():
                 for module, args in task.items():
                     if module in TASK_KEYS or module in SKIP or "." not in module:
                         continue
+                    if not isinstance(args, dict):
+                        continue  # free-form call (raw, command, shell)
                     spec = options(module)
                     if spec is None:
                         print(f"{path}: {task.get('name')}: unknown module {module}")

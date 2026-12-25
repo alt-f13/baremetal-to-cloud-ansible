@@ -79,12 +79,19 @@
         validate_certs: false
       register: compute_managers
 
-    - name: Read the vCenter certificate thumbprint
+    - name: Fetch the vCenter certificate
       community.crypto.get_certificate:
         host: "{{ vcenter_hostname }}"
         port: 443
       register: vcenter_cert
       when: vcenter_hostname not in (compute_managers.json.results | map(attribute='server') | list)
+
+    # get_certificate returns the PEM only; NSX wants the SHA-256 thumbprint.
+    - name: Compute the certificate thumbprint
+      community.crypto.x509_certificate_info:
+        content: "{{ vcenter_cert.cert }}"
+      register: vcenter_cert_info
+      when: vcenter_cert is not skipped
 
     - name: Register vCenter as a compute manager
       ansible.builtin.uri:
@@ -103,7 +110,7 @@
             credential_type: UsernamePasswordLoginCredential
             username: "{{ vcenter_username }}"
             password: "{{ vcenter_password }}"
-            thumbprint: "{{ vcenter_cert.fingerprints.sha256 }}"
+            thumbprint: "{{ vcenter_cert_info.fingerprints.sha256 | upper }}"
         status_code: [200, 201]
       when: vcenter_cert is not skipped
       no_log: true

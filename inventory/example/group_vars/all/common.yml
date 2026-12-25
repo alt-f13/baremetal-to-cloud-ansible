@@ -50,6 +50,13 @@ nsx_tep_pool:
   gateway: 10.40.0.1
   start: 10.40.0.10
   end: 10.40.0.200
+nsx_tep_vlan: 40
+nsx_uplink_profile: "{{ site }}-esxi-uplink"
+nsx_tnp_name: "{{ site }}-esxi-tnp"
+# NSX uplink name -> VDS uplink name (vmware_dvswitch names them "Uplink N")
+nsx_uplinks:
+  - { uplink_name: uplink-1, vds_uplink_name: "Uplink 1" }
+  - { uplink_name: uplink-2, vds_uplink_name: "Uplink 2" }
 nsx_tier0:
   name: "{{ site }}-t0"
   ha_mode: ACTIVE_STANDBY

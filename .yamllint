@@ -1,5 +1,10 @@
 ---
 extends: default
+ignore: |
+  inventory/*/intended/
+  inventory/*/documentation/
+  build/
+  .venv/
 rules:
   line-length:
     max: 160

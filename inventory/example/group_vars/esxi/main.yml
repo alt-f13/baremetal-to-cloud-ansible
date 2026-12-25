@@ -16,8 +16,8 @@ idrac_user: root
 idrac_password: "{{ vault_idrac_password }}"
 idrac_validate_certs: false
 idrac_timezone: UTC
-idrac_firmware_share: "http://198.51.100.80/dell-repo"
-idrac_firmware_catalog: Catalog.xml
+idrac_firmware_share: "http://198.51.100.80:8080"  # dell-update-mirror
+idrac_firmware_catalog: Catalog/Catalog.xml
 idrac_bios_attributes:
   BootMode: Uefi
   SriovGlobalEnable: Enabled
@@ -32,3 +32,13 @@ esxi_iso_webroot: /var/www/html/esxi
 esxi_iso_base_url: "http://198.51.100.80/esxi"
 esxi_install_disk: "--firstdisk=local"
 esxi_ssh_public_keys: []
+
+# Vendor components installed by 22_esxi_components.yml. `name` is the
+# component or VIB name as `esxcli software component/vib list` shows it,
+# `file` is the offline bundle (.zip) or VIB on the build web server.
+esxi_depot_base_url: "http://198.51.100.80/esxi/depot"
+esxi_components:
+  - name: Dell-ISM
+    file: ISM-Dell-Web-ESX8i-Live.zip
+  - name: vmware-perccli64
+    file: vmware-perccli-007.0127.0000.0000.vib

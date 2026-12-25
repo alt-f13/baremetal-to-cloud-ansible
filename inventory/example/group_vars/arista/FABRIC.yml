@@ -72,6 +72,8 @@ tenants:
         name: vsan
       - id: 30
         name: vmotion
+      - id: 40
+        name: nsx-tep
 
 servers:
   - name: esx01
@@ -80,5 +82,21 @@ servers:
         switch_ports: [Ethernet1, Ethernet1]
         switches: [leaf1a, leaf1b]
         mode: trunk
-        vlans: "10,20,30"
+        vlans: "10,20,30,40"
+        spanning_tree_portfast: edge
+  - name: esx02
+    adapters:
+      - endpoint_ports: [vmnic0, vmnic1]
+        switch_ports: [Ethernet2, Ethernet2]
+        switches: [leaf1a, leaf1b]
+        mode: trunk
+        vlans: "10,20,30,40"
+        spanning_tree_portfast: edge
+  - name: esx03
+    adapters:
+      - endpoint_ports: [vmnic0, vmnic1]
+        switch_ports: [Ethernet3, Ethernet3]
+        switches: [leaf1a, leaf1b]
+        mode: trunk
+        vlans: "10,20,30,40"
         spanning_tree_portfast: edge

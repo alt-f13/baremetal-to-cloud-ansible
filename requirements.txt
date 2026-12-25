@@ -1,8 +1,8 @@
-ansible-core>=2.16
+ansible-core>=2.16,<2.22  # arista.avd 6.5 does not support 2.22 yet
 ansible-lint
 pyvmomi
 omsdk
 jmespath
 netaddr
-pyavd
+pyavd==6.5.0  # must equal the arista.avd collection version
 ncclient

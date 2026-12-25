@@ -1,0 +1,117 @@
+---
+# Stage 4c. Prepare the ESXi hosts for NSX: uplink profile, host transport
+# node profile on the existing distributed switch (NSX on VDS) and a
+# transport node collection that applies the profile to the whole cluster.
+# NSX then installs its VIBs on every host and assigns TEPs from the pool.
+- name: NSX host transport nodes on the vSphere cluster
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    nsx_api: "https://{{ nsx_ip }}"
+    policy: "{{ nsx_api }}/policy/api/v1/infra"
+    enforcement: "{{ policy }}/sites/default/enforcement-points/default"
+    tz_path: "/infra/sites/default/enforcement-points/default/transport-zones/{{ nsx_overlay_tz }}"
+    nsx_auth: &nsx_auth
+      user: "{{ nsx_username }}"
+      password: "{{ nsx_password }}"
+      force_basic_auth: true
+      validate_certs: false
+  tasks:
+    - name: Look up the distributed switch UUID in vCenter
+      community.vmware.vmware_dvswitch_info:
+        hostname: "{{ vcenter_hostname }}"
+        username: "{{ vcenter_username }}"
+        password: "{{ vcenter_password }}"
+        validate_certs: "{{ vcenter_validate_certs }}"
+        switch_name: "{{ dvswitch_name }}"
+      register: dvs_info
+
+    - name: Create the uplink profile (TEP VLAN, teaming over both VDS uplinks)
+      ansible.builtin.uri:
+        url: "{{ policy }}/host-switch-profiles/{{ nsx_uplink_profile }}"
+        method: PATCH
+        <<: *nsx_auth
+        body_format: json
+        body:
+          resource_type: PolicyUplinkHostSwitchProfile
+          display_name: "{{ nsx_uplink_profile }}"
+          transport_vlan: "{{ nsx_tep_vlan }}"
+          teaming:
+            policy: LOADBALANCE_SRCID
+            active_list: >-
+              {{ nsx_uplinks | map(attribute='uplink_name') | map('community.general.dict_kv', 'uplink_name')
+                 | map('combine', {'uplink_type': 'PNIC'}) | list }}
+        status_code: [200]
+
+    - name: Read the transport node profile (for its revision)
+      ansible.builtin.uri:
+        url: "{{ policy }}/host-transport-node-profiles/{{ nsx_tnp_name }}"
+        <<: *nsx_auth
+        status_code: [200, 404]
+      register: tnp_current
+
+    - name: Create or update the transport node profile
+      ansible.builtin.uri:
+        url: "{{ policy }}/host-transport-node-profiles/{{ nsx_tnp_name }}"
+        method: PUT
+        <<: *nsx_auth
+        body_format: json
+        body: "{{ tnp_body | combine({'_revision': tnp_current.json._revision} if tnp_current.status == 200 else {}) }}"
+        status_code: [200]
+      vars:
+        tnp_body:
+          resource_type: PolicyHostTransportNodeProfile
+          display_name: "{{ nsx_tnp_name }}"
+          host_switch_spec:
+            resource_type: StandardHostSwitchSpec
+            host_switches:
+              - host_switch_name: "{{ dvswitch_name }}"
+                host_switch_id: "{{ dvs_info.distributed_virtual_switches[0].uuid }}"
+                host_switch_type: VDS
+                host_switch_mode: STANDARD
+                host_switch_profile_ids:
+                  - key: UplinkHostSwitchProfile
+                    value: "/infra/host-switch-profiles/{{ nsx_uplink_profile }}"
+                ip_assignment_spec:
+                  resource_type: StaticIpPoolSpec
+                  ip_pool_id: "/infra/ip-pools/{{ nsx_tep_pool.name }}"
+                transport_zone_endpoints:
+                  - transport_zone_id: "{{ tz_path }}"
+                uplinks: "{{ nsx_uplinks }}"
+
+    - name: Find the cluster among the NSX compute collections
+      ansible.builtin.uri:
+        url: "{{ nsx_api }}/api/v1/fabric/compute-collections?display_name={{ cluster_name | urlencode }}"
+        <<: *nsx_auth
+      register: compute_collections
+      failed_when: compute_collections.json.results | default([]) | length != 1
+
+    - name: Attach the profile to the cluster (transport node collection)
+      ansible.builtin.uri:
+        url: "{{ enforcement }}/transport-node-collections/{{ cluster_name }}-tnc"
+        method: PATCH
+        <<: *nsx_auth
+        body_format: json
+        body:
+          resource_type: HostTransportNodeCollection
+          display_name: "{{ cluster_name }}-tnc"
+          compute_collection_id: "{{ compute_collections.json.results[0].external_id }}"
+          transport_node_profile_id: "/infra/host-transport-node-profiles/{{ nsx_tnp_name }}"
+        status_code: [200]
+
+    - name: Wait until NSX is installed on every host of the cluster
+      ansible.builtin.uri:
+        url: "{{ enforcement }}/transport-node-collections/{{ cluster_name }}-tnc/state"
+        <<: *nsx_auth
+      register: tnc_state
+      until: tnc_state.json.state | default('') in ['SUCCESS', 'FAILED_TO_CREATE', 'FAILED_TO_REALIZE', 'PROFILE_MISMATCH']
+      retries: 60
+      delay: 30
+
+    - name: Fail with the NSX error when the profile did not apply
+      ansible.builtin.assert:
+        that: tnc_state.json.state == 'SUCCESS'
+        fail_msg: >-
+          {{ tnc_state.json.state }}: {{ tnc_state.json.validation_errors | default([])
+             | map(attribute='error_message') | join('; ') }}

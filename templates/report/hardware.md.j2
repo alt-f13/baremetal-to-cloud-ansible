@@ -1,0 +1,21 @@
+# Hardware inventory: {{ site }}
+
+| Host | Model | Service tag | BIOS | Memory | CPU | Disks | Health |
+|---|---|---|---|---|---|---|---|
+{% for h in report_hosts %}
+{%   set hw = hostvars[h].hw %}
+{%   set sys = hw.System | first %}
+{%   set cpus = hw.CPU | default([]) %}
+{%   set disks = hw.PhysicalDisk | default([]) %}
+| {{ h }} | {{ sys.Model }} | {{ sys.ServiceTag }} | {{ sys.BIOSVersionString }} | {{ sys.SysMemTotalSize }} | {{ cpus | length }} x {{ (cpus | first).Model | default('-') }} | {{ disks | length }} | {{ sys.PrimaryStatus }} |
+{% endfor %}
+
+## Disks
+
+| Host | Slot | Model | Media | Size | Predictive failure |
+|---|---|---|---|---|---|
+{% for h in report_hosts %}
+{%   for d in hostvars[h].hw.PhysicalDisk | default([]) %}
+| {{ h }} | {{ d.Slot }} | {{ d.Model }} | {{ d.MediaType }} | {{ d.Size }} | {{ d.PredictiveFailureState }} |
+{%   endfor %}
+{% endfor %}

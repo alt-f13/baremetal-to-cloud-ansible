@@ -17,17 +17,10 @@ esxcli system settings advanced set -o /UserVars/SuppressShellWarning -i 1
 echo "{{ key }}" >> /etc/ssh/keys-root/authorized_keys
 {% endfor %}
 
-# Network hygiene
-esxcli network ip set --ipv6-enabled=false
+# Network hygiene. vMotion and vSAN adapters are created later directly
+# on the distributed switch; IPv6 is switched off there too, because it
+# needs a reboot and a reboot here would race the install playbook.
 esxcli system settings advanced set -o /Net/BlockGuestBPDU -i 1
-esxcli network vswitch standard set --vswitch-name=vSwitch0 --mtu=9000
-
-# vMotion and vSAN port groups on the standard switch.
-# They are moved to the distributed switch at the next stage.
-esxcli network vswitch standard portgroup add --portgroup-name=vMotion --vswitch-name=vSwitch0
-esxcli network vswitch standard portgroup set --portgroup-name=vMotion --vlan-id={{ vlans.vmotion.id }}
-esxcli network vswitch standard portgroup add --portgroup-name=vSAN --vswitch-name=vSwitch0
-esxcli network vswitch standard portgroup set --portgroup-name=vSAN --vlan-id={{ vlans.vsan.id }}
 
 # Time and logs
 esxcli system ntp set {% for s in ntp_servers %}--server={{ s }} {% endfor %}--enabled=true
@@ -38,5 +31,6 @@ esxcli network firewall ruleset set --ruleset-id=syslog --enabled=true
 # Rename the local datastore so that names stay unique in vCenter
 vim-cmd hostsvc/datastore/rename datastore1 "{{ inventory_hostname }}-local" || true
 
+# Persist the configuration. No reboot: the host must stay up once it
+# answers on its management address, the next playbooks start right away.
 /sbin/auto-backup.sh
-reboot

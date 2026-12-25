@@ -4,7 +4,7 @@ name: lint
   push:
   pull_request:
 jobs:
-  ansible-lint:
+  lint-and-render:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -12,17 +12,23 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install tooling
-        run: pip install ansible-core ansible-lint yamllint
+        run: |
+          sudo apt-get update && sudo apt-get install -y graphviz
+          pip install -r requirements.txt yamllint pyyaml
       - name: Install collections
         run: ansible-galaxy collection install -r requirements.yml
       - name: Module arguments
-        run: pip install pyyaml && python tools/check_args.py
+        run: python tools/check_args.py
       - name: yamllint
         run: yamllint .
       - name: Syntax check
         run: |
-          for p in playbooks/*.yml; do
+          for p in playbooks/*.yml tests/*.yml; do
             ansible-playbook --syntax-check "$p"
           done
       - name: ansible-lint
         run: ansible-lint
+      - name: Offline run (kickstart, reports, LLDP graph, AVD fabric build)
+        run: tools/render-examples.sh
+      - name: Committed examples match the code
+        run: git diff --exit-code -- examples ':!examples/network/lldp.svg'

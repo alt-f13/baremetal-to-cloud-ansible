@@ -1,0 +1,4 @@
+host,model,service_tag,bios,memory,cpu_count,cpu_model,disk_count,health
+esx01,15G,EXMPL01,2.19.1,512 GB,2,"Intel(R) Xeon(R) Gold 6338 CPU @ 2.00GHz",5,Healthy
+esx02,15G,EXMPL02,2.19.1,512 GB,2,"Intel(R) Xeon(R) Gold 6338 CPU @ 2.00GHz",5,Healthy
+esx03,15G,EXMPL03,2.19.1,512 GB,2,"Intel(R) Xeon(R) Gold 6338 CPU @ 2.00GHz",5,Healthy

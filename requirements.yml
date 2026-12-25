@@ -11,4 +11,5 @@ collections:
   - name: ansible.netcommon
   - name: arista.eos
   - name: arista.avd
+    version: "==6.5.0"  # pinned together with pyavd in requirements.txt
   - name: junipernetworks.junos

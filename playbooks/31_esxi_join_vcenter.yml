@@ -138,6 +138,37 @@
         - TSM-SSH
         - TSM
 
+    - name: Disable IPv6 on the VMkernel stack
+      community.vmware.vmware_host_ipv6:
+        esxi_hostname: "{{ esxi_fqdn }}"
+        state: disabled
+      register: ipv6_result
+
+    - name: Reboot the host for the IPv6 change (it is in maintenance mode)
+      community.vmware.vmware_host_powerstate:
+        esxi_hostname: "{{ esxi_fqdn }}"
+        state: reboot-host
+      when: ipv6_result is changed
+
+    - name: Wait for the host to go down and come back
+      ansible.builtin.wait_for:
+        host: "{{ mgmt_ip }}"
+        port: 443
+        state: "{{ item }}"
+        sleep: 10
+        timeout: 1200
+      loop: [stopped, started]
+      when: ipv6_result is changed
+
+    - name: Wait until vCenter sees the host connected again
+      community.vmware.vmware_host_service_info:
+        esxi_hostname: "{{ esxi_fqdn }}"
+      register: reconnect
+      until: reconnect is succeeded
+      retries: 30
+      delay: 20
+      when: ipv6_result is changed
+
     - name: Leave maintenance mode
       vmware.vmware.esxi_maintenance_mode:
         esxi_host_name: "{{ esxi_fqdn }}"

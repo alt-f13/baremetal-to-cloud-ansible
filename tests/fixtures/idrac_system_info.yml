@@ -1,0 +1,112 @@
+---
+# Shape of dellemc.openmanage.idrac_system_info output, only the fields
+# the report reads. Values are made up.
+idrac_system_info:
+  esx01:
+    System:
+      - Model: 15G
+        ServiceTag: EXMPL01
+        BIOSVersionString: 2.19.1
+        SysMemTotalSize: 512 GB
+        PrimaryStatus: Healthy
+    CPU:
+      - Model: Intel(R) Xeon(R) Gold 6338 CPU @ 2.00GHz
+      - Model: Intel(R) Xeon(R) Gold 6338 CPU @ 2.00GHz
+    PhysicalDisk:
+      - Slot: '0'
+        Model: Dell Ent NVMe P5600 MU U.2 3.2TB
+        MediaType: Solid State Drive
+        Size: 2980.0 GB
+        PredictiveFailureState: 'No'
+      - Slot: '1'
+        Model: Dell Ent NVMe P5600 MU U.2 3.2TB
+        MediaType: Solid State Drive
+        Size: 2980.0 GB
+        PredictiveFailureState: 'No'
+      - Slot: '2'
+        Model: Dell Ent NVMe P5600 MU U.2 3.2TB
+        MediaType: Solid State Drive
+        Size: 2980.0 GB
+        PredictiveFailureState: 'No'
+      - Slot: '3'
+        Model: Dell Ent NVMe P5600 MU U.2 3.2TB
+        MediaType: Solid State Drive
+        Size: 2980.0 GB
+        PredictiveFailureState: 'No'
+      - Slot: '0'
+        Model: DELLBOSS VD
+        MediaType: Solid State Drive
+        Size: 447.0 GB
+        PredictiveFailureState: 'No'
+  esx02:
+    System:
+      - Model: 15G
+        ServiceTag: EXMPL02
+        BIOSVersionString: 2.19.1
+        SysMemTotalSize: 512 GB
+        PrimaryStatus: Healthy
+    CPU:
+      - Model: Intel(R) Xeon(R) Gold 6338 CPU @ 2.00GHz
+      - Model: Intel(R) Xeon(R) Gold 6338 CPU @ 2.00GHz
+    PhysicalDisk:
+      - Slot: '0'
+        Model: Dell Ent NVMe P5600 MU U.2 3.2TB
+        MediaType: Solid State Drive
+        Size: 2980.0 GB
+        PredictiveFailureState: 'No'
+      - Slot: '1'
+        Model: Dell Ent NVMe P5600 MU U.2 3.2TB
+        MediaType: Solid State Drive
+        Size: 2980.0 GB
+        PredictiveFailureState: 'No'
+      - Slot: '2'
+        Model: Dell Ent NVMe P5600 MU U.2 3.2TB
+        MediaType: Solid State Drive
+        Size: 2980.0 GB
+        PredictiveFailureState: 'No'
+      - Slot: '3'
+        Model: Dell Ent NVMe P5600 MU U.2 3.2TB
+        MediaType: Solid State Drive
+        Size: 2980.0 GB
+        PredictiveFailureState: 'No'
+      - Slot: '0'
+        Model: DELLBOSS VD
+        MediaType: Solid State Drive
+        Size: 447.0 GB
+        PredictiveFailureState: 'No'
+  esx03:
+    System:
+      - Model: 15G
+        ServiceTag: EXMPL03
+        BIOSVersionString: 2.19.1
+        SysMemTotalSize: 512 GB
+        PrimaryStatus: Healthy
+    CPU:
+      - Model: Intel(R) Xeon(R) Gold 6338 CPU @ 2.00GHz
+      - Model: Intel(R) Xeon(R) Gold 6338 CPU @ 2.00GHz
+    PhysicalDisk:
+      - Slot: '0'
+        Model: Dell Ent NVMe P5600 MU U.2 3.2TB
+        MediaType: Solid State Drive
+        Size: 2980.0 GB
+        PredictiveFailureState: 'No'
+      - Slot: '1'
+        Model: Dell Ent NVMe P5600 MU U.2 3.2TB
+        MediaType: Solid State Drive
+        Size: 2980.0 GB
+        PredictiveFailureState: 'No'
+      - Slot: '2'
+        Model: Dell Ent NVMe P5600 MU U.2 3.2TB
+        MediaType: Solid State Drive
+        Size: 2980.0 GB
+        PredictiveFailureState: 'No'
+      - Slot: '3'
+        Model: Dell Ent NVMe P5600 MU U.2 3.2TB
+        MediaType: Solid State Drive
+        Size: 2980.0 GB
+        PredictiveFailureState: 'No'
+      - Slot: '0'
+        Model: DELLBOSS VD
+        MediaType: Solid State Drive
+        Size: 447.0 GB
+        PredictiveFailureState: 'No'

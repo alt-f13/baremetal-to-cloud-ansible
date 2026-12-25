@@ -1,0 +1,29 @@
+---
+# What `show lldp neighbors` returns on the example fabric, in the shape
+# arista.eos.eos_facts stores it (ansible_net_neighbors). Matches the
+# cabling in inventory/example/group_vars/arista/FABRIC.yml.
+lldp_neighbors:
+  spine1:
+    Ethernet1/1: [{ host: leaf1a.example.com, port: Ethernet49/1 }]
+    Ethernet2/1: [{ host: leaf1b.example.com, port: Ethernet49/1 }]
+    Ethernet32/1: [{ host: gw1.example.com, port: xe-0/0/0 }]
+  spine2:
+    Ethernet1/1: [{ host: leaf1a.example.com, port: Ethernet50/1 }]
+    Ethernet2/1: [{ host: leaf1b.example.com, port: Ethernet50/1 }]
+    Ethernet32/1: [{ host: gw1.example.com, port: xe-0/0/1 }]
+  leaf1a:
+    Ethernet49/1: [{ host: spine1.example.com, port: Ethernet1/1 }]
+    Ethernet50/1: [{ host: spine2.example.com, port: Ethernet1/1 }]
+    Ethernet53/1: [{ host: leaf1b.example.com, port: Ethernet53/1 }]
+    Ethernet54/1: [{ host: leaf1b.example.com, port: Ethernet54/1 }]
+    Ethernet1: [{ host: esx01.example.com, port: vmnic0 }]
+    Ethernet2: [{ host: esx02.example.com, port: vmnic0 }]
+    Ethernet3: [{ host: esx03.example.com, port: vmnic0 }]
+  leaf1b:
+    Ethernet49/1: [{ host: spine1.example.com, port: Ethernet2/1 }]
+    Ethernet50/1: [{ host: spine2.example.com, port: Ethernet2/1 }]
+    Ethernet53/1: [{ host: leaf1a.example.com, port: Ethernet53/1 }]
+    Ethernet54/1: [{ host: leaf1a.example.com, port: Ethernet54/1 }]
+    Ethernet1: [{ host: esx01.example.com, port: vmnic1 }]
+    Ethernet2: [{ host: esx02.example.com, port: vmnic1 }]
+    Ethernet3: [{ host: esx03.example.com, port: vmnic1 }]

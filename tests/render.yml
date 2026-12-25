@@ -1,0 +1,73 @@
+---
+# Offline run of everything that can run without hardware, against the
+# example inventory. CI runs it and fails when examples/ is out of date.
+#   ansible-playbook tests/render.yml
+#   ansible-playbook playbooks/60_fabric_arista.yml --tags build
+- name: Render the kickstart file for one host
+  hosts: esx01
+  connection: local
+  gather_facts: false
+  vars:
+    vault_esxi_root_password_hash: "$6$examplesalt$notarealhash"
+    esxi_ssh_public_keys: ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyOnly ansible@buildhost"]
+  tasks:
+    - name: Render ks.cfg
+      ansible.builtin.template:
+        src: ../templates/esxi/ks.cfg.j2
+        dest: "{{ playbook_dir }}/../examples/esxi/{{ inventory_hostname }}-ks.cfg"
+        mode: "0644"
+
+- name: Load recorded iDRAC inventory instead of calling Redfish
+  hosts: esxi
+  connection: local
+  gather_facts: false
+  vars_files:
+    - fixtures/idrac_system_info.yml
+  tasks:
+    - name: Set the inventory fact the report reads
+      ansible.builtin.set_fact:
+        hw: "{{ idrac_system_info[inventory_hostname] }}"
+
+- name: Render the hardware report
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    report_hosts: "{{ groups['esxi'] }}"
+  tasks:
+    - name: Render hardware.md and hardware.csv
+      ansible.builtin.template:
+        src: "../templates/report/{{ item }}.j2"
+        dest: "{{ playbook_dir }}/../examples/inventory/{{ item }}"
+        mode: "0644"
+      loop: [hardware.md, hardware.csv]
+
+- name: Load recorded LLDP neighbours instead of asking the switches
+  hosts: arista
+  connection: local
+  gather_facts: false
+  vars_files:
+    - fixtures/lldp.yml
+  tasks:
+    - name: Set the neighbour fact eos_facts would set
+      ansible.builtin.set_fact:
+        ansible_net_neighbors: "{{ lldp_neighbors[inventory_hostname] }}"
+
+- name: Render the topology graph
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    graph_hosts: "{{ groups['arista'] }}"
+    graph_dir: "{{ playbook_dir }}/../examples/network"
+  tasks:
+    - name: Render lldp.dot
+      ansible.builtin.template:
+        src: ../templates/network/lldp.dot.j2
+        dest: "{{ graph_dir }}/lldp.dot"
+        mode: "0644"
+
+    - name: Render lldp.svg
+      ansible.builtin.command:
+        argv: [dot, -Tsvg, "{{ graph_dir }}/lldp.dot", -o, "{{ graph_dir }}/lldp.svg"]
+      changed_when: true

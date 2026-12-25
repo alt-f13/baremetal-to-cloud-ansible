@@ -16,8 +16,8 @@ idrac_user: root
 idrac_password: "{{ vault_idrac_password }}"
 idrac_validate_certs: false
 idrac_timezone: UTC
-idrac_firmware_share: "http://198.51.100.80/dell-repo"
-idrac_firmware_catalog: Catalog.xml
+idrac_firmware_share: "http://198.51.100.80:8080"  # dell-update-mirror
+idrac_firmware_catalog: Catalog/Catalog.xml
 idrac_bios_attributes:
   BootMode: Uefi
   SriovGlobalEnable: Enabled

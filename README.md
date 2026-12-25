@@ -17,7 +17,7 @@ flowchart LR
 
 | Stage | Playbook | Result |
 |---|---|---|
-| 1. Hardware | `10_idrac_baseline.yml` | iDRAC NTP/SNMP, PSU redundancy policy, BIOS profile for a hypervisor (UEFI, SR-IOV, performance), optional firmware update from an HTTP repository |
+| 1. Hardware | `10_idrac_baseline.yml` | iDRAC NTP/SNMP, PSU redundancy policy, BIOS profile for a hypervisor (UEFI, SR-IOV, performance), optional firmware update from an HTTP repository ([dell-update-mirror](https://github.com/alt-f13/dell-update-mirror)) |
 | 2. Hypervisor | `20_esxi_build_iso.yml` | One installer ISO per host: vendor ISO unpacked, kickstart rendered from the inventory, repacked for BIOS and UEFI |
 | | `21_esxi_install.yml` | ISO attached as iDRAC virtual media, one-time boot from it, wait for the host on its management address |
 | 3. Cluster | `30_vcenter_layout.yml` | Datacenter, cluster, distributed switch, port groups from one VLAN plan, VM folders |

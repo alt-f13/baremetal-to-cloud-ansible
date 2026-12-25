@@ -1,0 +1,44 @@
+---
+# Physical topology from LLDP: every Arista switch reports its neighbours
+# (other switches, ESXi uplinks, border routers), the result is one
+# Graphviz file, and an SVG when `dot` is installed on the control node.
+# Read-only on the switches.
+- name: Collect LLDP neighbours from the fabric
+  hosts: arista
+  gather_facts: false
+  tasks:
+    - name: Read interfaces and LLDP neighbours
+      arista.eos.eos_facts:
+        gather_subset: [interfaces]
+
+- name: Draw the topology
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    graph_dir: "{{ playbook_dir }}/../build/network"
+    graph_hosts: "{{ groups['arista'] }}"
+  tasks:
+    - name: Create the output folder
+      ansible.builtin.file:
+        path: "{{ graph_dir }}"
+        state: directory
+        mode: "0750"
+
+    - name: Render the Graphviz file
+      ansible.builtin.template:
+        src: ../templates/network/lldp.dot.j2
+        dest: "{{ graph_dir }}/lldp.dot"
+        mode: "0640"
+
+    - name: Check for Graphviz
+      ansible.builtin.command: dot -V
+      register: dot_version
+      changed_when: false
+      failed_when: false
+
+    - name: Render the SVG
+      ansible.builtin.command:
+        argv: [dot, -Tsvg, "{{ graph_dir }}/lldp.dot", -o, "{{ graph_dir }}/lldp.svg"]
+      when: dot_version.rc == 0
+      changed_when: true

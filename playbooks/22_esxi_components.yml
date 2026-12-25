@@ -1,0 +1,76 @@
+---
+# Stage 2c. Vendor drivers and agents that the stock ESXi image lacks
+# (Dell add-on, iDRAC Service Module, perccli and the like).
+# Runs right after the install, while the kickstart keeps SSH open.
+# ESXi has no Python, so everything goes through raw esxcli; a component
+# that is already installed is skipped, so a rerun changes nothing.
+- name: Install vendor components on ESXi
+  hosts: esxi
+  gather_facts: false
+  serial: 4
+  vars:
+    ansible_connection: ssh
+    ansible_host: "{{ mgmt_ip }}"
+    ansible_user: root
+    staging: "/vmfs/volumes/{{ inventory_hostname }}-local/.ansible-staging"
+  tasks:
+    - name: List installed components and VIBs
+      ansible.builtin.raw: >-
+        esxcli --formatter=csv software component list;
+        esxcli --formatter=csv software vib list
+      register: installed
+      changed_when: false
+
+    - name: Work out what is missing
+      ansible.builtin.set_fact:
+        missing: >-
+          {{ esxi_components | rejectattr('name', 'in', installed.stdout_lines
+             | map('split', ',') | map('first') | list) | list }}
+
+    - name: Create the staging folder on the local datastore
+      ansible.builtin.raw: mkdir -p {{ staging }}
+      when: missing | length > 0
+      changed_when: false
+
+    - name: Download and install each missing component
+      ansible.builtin.raw: >-
+        set -e;
+        wget -q -O {{ staging }}/{{ item.file }} {{ esxi_depot_base_url }}/{{ item.file }};
+        {% if item.file.endswith('.vib') %}
+        esxcli software vib install -v {{ staging }}/{{ item.file }};
+        {% else %}
+        esxcli software component apply -d {{ staging }}/{{ item.file }};
+        {% endif %}
+        rm -f {{ staging }}/{{ item.file }}
+      loop: "{{ missing }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: applied
+      changed_when: true
+
+    - name: Note whether any of them needs a reboot
+      ansible.builtin.set_fact:
+        reboot_needed: "{{ applied.results | default([]) | map(attribute='stdout') | select('search', 'Reboot Required: true') | list | length > 0 }}"
+
+    - name: Remove the staging folder
+      ansible.builtin.raw: rm -rf {{ staging }}
+      when: missing | length > 0
+      changed_when: false
+
+    - name: Reboot when a component asks for it
+      ansible.builtin.raw: reboot
+      when: reboot_needed | bool
+      changed_when: true
+
+    - name: Wait for the host to go down and come back
+      ansible.builtin.wait_for:
+        host: "{{ mgmt_ip }}"
+        port: 22
+        state: "{{ item }}"
+        sleep: 10
+        timeout: 1200
+      delegate_to: localhost
+      vars:
+        ansible_connection: local
+      loop: [stopped, started]
+      when: reboot_needed | bool

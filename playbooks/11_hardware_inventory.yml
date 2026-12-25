@@ -1,0 +1,54 @@
+---
+# Stage 1b. Read-only hardware inventory over Redfish: model, service tag,
+# BIOS and iDRAC versions, CPU, memory, disks and their health.
+# Writes build/inventory/hardware.md and hardware.csv; nothing on the
+# servers changes, so it is safe to run against a whole rack.
+- name: Collect iDRAC system inventory
+  hosts: esxi
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Read the system inventory
+      dellemc.openmanage.idrac_system_info:
+        idrac_ip: "{{ idrac_ip }}"
+        idrac_user: "{{ idrac_user }}"
+        idrac_password: "{{ idrac_password }}"
+        validate_certs: "{{ idrac_validate_certs }}"
+      register: idrac_inventory
+
+    - name: Keep the sections the report uses
+      ansible.builtin.set_fact:
+        hw: "{{ idrac_inventory.system_info }}"
+
+- name: Write the hardware report
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    report_dir: "{{ playbook_dir }}/../build/inventory"
+    report_hosts: "{{ groups['esxi'] | map('extract', hostvars) | selectattr('hw', 'defined') | map(attribute='inventory_hostname') | list }}"
+  tasks:
+    - name: Create the report folder
+      ansible.builtin.file:
+        path: "{{ report_dir }}"
+        state: directory
+        mode: "0750"
+
+    - name: Render the report
+      ansible.builtin.template:
+        src: "../templates/report/{{ item }}.j2"
+        dest: "{{ report_dir }}/{{ item }}"
+        mode: "0640"
+      loop:
+        - hardware.md
+        - hardware.csv
+
+    - name: Fail on servers that report a degraded component
+      vars:
+        bad: >-
+          {{ report_hosts | map('extract', hostvars, 'hw') | map(attribute='System')
+             | map('first') | rejectattr('PrimaryStatus', 'in', ['Healthy', 'OK']) | list }}
+      ansible.builtin.assert:
+        that: bad | length == 0
+        fail_msg: "Degraded servers: {{ bad | map(attribute='ServiceTag') | join(', ') }}"
+        quiet: true

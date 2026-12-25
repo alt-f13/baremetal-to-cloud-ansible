@@ -3,10 +3,14 @@
 # The ESXi install stage asks for -e esxi_reinstall_confirm=true.
 - name: Stage 1 - iDRAC baseline
   ansible.builtin.import_playbook: 10_idrac_baseline.yml
+- name: Stage 1 - hardware inventory report
+  ansible.builtin.import_playbook: 11_hardware_inventory.yml
 - name: Stage 2 - build installer ISO
   ansible.builtin.import_playbook: 20_esxi_build_iso.yml
 - name: Stage 2 - install ESXi
   ansible.builtin.import_playbook: 21_esxi_install.yml
+- name: Stage 2 - vendor drivers and agents
+  ansible.builtin.import_playbook: 22_esxi_components.yml
 - name: Stage 3 - vCenter layout
   ansible.builtin.import_playbook: 30_vcenter_layout.yml
 - name: Stage 3 - join hosts
@@ -17,5 +21,7 @@
   ansible.builtin.import_playbook: 40_nsx_manager.yml
 - name: Stage 4 - NSX-T topology
   ansible.builtin.import_playbook: 41_nsx_topology.yml
+- name: Stage 4 - NSX host transport nodes
+  ansible.builtin.import_playbook: 42_nsx_host_transport.yml
 - name: Stage 5 - VIO manager
   ansible.builtin.import_playbook: 50_vio_deploy.yml
